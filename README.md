@@ -26,13 +26,36 @@ assets/style.css  visual
 Regra de manutenção: **regra de negócio vai em `core/`, dados externos em `providers/`, e as telas só montam a interface.**
 Trocar a fonte de dados ou a IA mexe em um arquivo só.
 
-## Configuração (opcional)
+## Configuração e modos de execução
 
-Veja `.streamlit/secrets.toml.example`. Variáveis: `DATABASE_URL`, `APP_PASSWORD`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `BRAPI_TOKEN`.
+Consulte `.streamlit/secrets.toml.example`. **O modo padrão é privado; sem senha
+configurada de 12 a 256 caracteres, a interface permanece bloqueada.**
 
-## Hospedagem
+- **Privado** (`APP_MODE=private`): configure uma senha exclusiva e forte em
+  `APP_PASSWORD`; opcionalmente configure `DATABASE_URL` para persistência.
+  Este modo é para uso individual, em instância privada. Uma senha compartilhada não
+  equivale a controle de acesso por usuário. Use HTTPS e controle de acesso da hospedagem.
+  As posições persistem para a instância; não compartilhe a senha.
+- **Demonstração pública** (`APP_MODE=demo`): rota única somente leitura com ativos,
+  preços e quantidades inventados; não importa as telas privadas, não lê nem grava
+  banco, não consulta cotações e não chama IA. Hospede em instância separada,
+  sem copiar segredos, banco ou variáveis do ambiente privado.
+- **IA no modo privado**: a geração de relatório exige consentimento explícito
+  antes de enviar dados de carteira ao provedor externo; consulte os termos do serviço.
+- Outros valores de `APP_MODE` bloqueiam o aplicativo.
 
-- **Streamlit Community Cloud**: conecte o repositório, aponte para `app.py` e cole os segredos. Dorme após 12 h sem acesso.
-- **Render** (Web Service): build `pip install -r requirements.txt`, start `streamlit run app.py --server.port $PORT --server.address 0.0.0.0`. Dorme após 15 min; só 512 MB de RAM no plano grátis.
-- **Banco**: o disco dessas hospedagens é efêmero. Para guardar a carteira, use `DATABASE_URL` com Postgres gratuito (Neon ou Supabase).
-- **Senha**: se o site for público, defina `APP_PASSWORD`; sem ela qualquer visitante vê e edita a carteira salva.
+## Homologação
+
+```bash
+python -m unittest discover -s tests -p test_security.py -v
+python -m unittest discover -s tests -p test_app_security.py -v
+pytest
+```
+
+A revisão não torna o protótipo um produto multiusuário. Antes da implantação
+privada, revisar HTTPS, gestão de segredos, limitação de tentativas, dependências,
+backup e autorização por usuário. Antes da implantação pública, testar o modo demo
+em uma instância independente, sem segredo e sem conexão de banco. Não publicar
+credenciais, arquivos SQLite ou dados de carteira.
+
+Nenhuma mudança de hospedagem é necessária para revisar esta branch.
