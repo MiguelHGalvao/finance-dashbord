@@ -22,15 +22,16 @@ def render():
     )
     st.dataframe(df[["Ticker", "Tipo", "Valor Atual", "Rentab. (%)", "DY (%)", "Status"]], hide_index=True)
 
-    if st.button("Gerar relatório", type="primary"):
+    consentimento = st.checkbox("Autorizo o envio dos dados exibidos ao provedor externo de IA nesta solicitação.", value=False)
+    if st.button("Gerar relatório", type="primary", disabled=not consentimento) and consentimento:
         if not chave:
             st.error("Informe a chave da API.")
         else:
             try:
                 with st.spinner("Gerando análise..."):
                     st.session_state["relatorio_ia"] = ai.relatorio(df, chave, modelo)
-            except Exception as e:
-                st.error(f"Erro ao chamar o Gemini: {e}")
+            except Exception:
+                st.error("Não foi possível gerar o relatório. Confira a configuração e tente novamente.")
 
     if texto := st.session_state.get("relatorio_ia"):
         st.markdown(texto)

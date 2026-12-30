@@ -1,13 +1,12 @@
 """Componentes visuais compartilhados pelas telas."""
 from __future__ import annotations
 
-import hmac
 from html import escape
 from pathlib import Path
 
 import streamlit as st
 
-from config import cfg
+from security import configured_password, fingerprint, session_authorized, verify_password
 
 RAIZ = Path(__file__).parent
 
@@ -49,16 +48,26 @@ def chips(indicadores: dict[str, float]) -> None:
 
 
 def autenticado() -> bool:
-    """Se APP_PASSWORD estiver definida, exige senha. Sem ela, o app fica aberto."""
-    senha = cfg("APP_PASSWORD")
-    if not senha or st.session_state.get("_auth"):
+    """O ambiente privado só abre com uma senha forte configurada."""
+    senha = configured_password()
+    if not senha:
+        st.session_state.clear()
+        st.error("Ambiente privado indisponível. Contate o administrador.")
+        return False
+    if session_authorized(st.session_state, senha):
         return True
+
+    # Limpa resultados privados de uma sessão invalidada (inclusive após troca de senha).
+    if "_auth_token" in st.session_state or "_auth" in st.session_state:
+        st.session_state.clear()
+        st.session_state["_app_mode"] = "private"
     cabecalho("Plataforma de Análise Financeira", "Acesso restrito.")
-    with st.form("login"):
-        tentativa = st.text_input("Senha", type="password")
+    with st.form("login", clear_on_submit=True):
+        tentativa = st.text_input("Senha", type="password", max_chars=256)
         if st.form_submit_button("Entrar", type="primary"):
-            if hmac.compare_digest(tentativa.encode(), str(senha).encode()):
-                st.session_state["_auth"] = True
+            if verify_password(tentativa, senha):
+                st.session_state["_auth_token"] = fingerprint(senha)
                 st.rerun()
-            st.error("Senha incorreta.")
+            else:
+                st.error("Senha incorreta.")
     return False

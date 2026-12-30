@@ -14,6 +14,7 @@ from functools import lru_cache
 import pandas as pd
 
 from config import cfg
+from security import require_private_storage
 from core.carteira import COLUNAS, limpar
 
 _DDL = (
@@ -85,5 +86,11 @@ class Store:
 
 
 @lru_cache(maxsize=1)
+def _store_for_url(url: str) -> Store:
+    return Store(url)
+
+
 def get_store() -> Store:
-    return Store(cfg("DATABASE_URL") or "sqlite:///data/app.db")
+    # Verifica a política em toda chamada, inclusive quando o banco já está em cache.
+    require_private_storage()
+    return _store_for_url(cfg("DATABASE_URL") or "sqlite:///data/app.db")
